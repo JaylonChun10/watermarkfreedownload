@@ -8,8 +8,9 @@
 
 ## 功能特性
 
-- **多平台解析**：抖音、B站、小红书、快手专用解析器，YouTube 等站点由 yt-dlp 兜底
+- **多平台解析**：抖音、B站、小红书、快手、X（Twitter）专用解析器，YouTube 等站点由 yt-dlp 兜底
 - **无水印直链**：抖音 `playwm → play`、小红书取 `originVideoKey`、快手优先 `mainMvUrls`
+- **X（Twitter）支持**：调用公开 syndication 接口取回推文数据，直选最高码率 mp4，兼容 `x.com`、`twitter.com` 与 `t.co` 短链
 - **真实分辨率校验**：拉取文件头并解析 MP4 `tkhd`，返回真实宽高而非参数猜测
 - **透明代理下载**：直链只留在服务端，前端只拿到短时效令牌；支持 `Range`，可拖动进度条
 - **断点续传**：上游 CDN 中途断流时自动用 `Range` 续传，最多重试 3 次
@@ -28,7 +29,8 @@
 | B站 | `bilibili.com/video/BVxxx`、`b23.tv/xxx` | 专用解析器 | 支持 BV/av、多 P |
 | 小红书 | `xhslink.com/xxx`、`xiaohongshu.com/explore/xxx` | 专用解析器 | 仅视频笔记，图文不支持 |
 | 快手 | `v.kuaishou.com/xxx`、`kuaishou.com/short-video/xxx` | 专用解析器 | 优先无水印 `mainMvUrls` |
-| YouTube / x.com 等 | 标准视频页 | yt-dlp | 境外站点需配置代理 |
+| X（Twitter） | `x.com/用户名/status/xxx`、`twitter.com/...`、`t.co/xxx` | 专用解析器 | 直取最高码率 mp4；仅公开推文 |
+| YouTube 等 | 标准视频页 | yt-dlp | 境外站点需配置代理 |
 
 **微信视频号不支持**：平台没有公开媒体接口，需要登录态且未开放解析能力。
 
@@ -99,6 +101,7 @@ Cookie 只从环境变量读取，不会写入代码或日志。
 │       ├── bilibili.py      # B站
 │       ├── xiaohongshu.py   # 小红书
 │       ├── kuaishou.py      # 快手
+│       ├── x.py             # X（Twitter）
 │       └── ytdlp.py         # 通用兜底
 ├── web/
 │   ├── index.html           # 首页
@@ -121,6 +124,14 @@ Cookie 只从环境变量读取，不会写入代码或日志。
 curl -X POST http://127.0.0.1:8000/api/parse \
   -H "Content-Type: application/json" \
   -d '{"url":"https://v.douyin.com/xxxxxx/"}'
+```
+
+X（Twitter）同样走该接口，支持推文链接与短链：
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/parse \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://x.com/用户名/status/1234567890"}'
 ```
 
 响应：
@@ -167,7 +178,7 @@ curl -X POST http://127.0.0.1:8000/api/parse \
 ```
 浏览器 ──POST /api/parse──▶ 解析器路由
                               │
-                              ├─ 专用解析器（抖音/B站/小红书/快手）
+                              ├─ 专用解析器（抖音/B站/小红书/快手/X）
                               └─ yt-dlp 兜底
                               │
                               ▼
@@ -198,9 +209,10 @@ curl -X POST http://127.0.0.1:8000/api/parse \
 
 1. **B站匿名最高 720P**。1080P 以上为 DASH 音视频分离流，需要 ffmpeg 合流；本项目只取合流单文件。配置 `WFD_BILI_COOKIE` 可提升可用档位。
 2. **小红书仅支持视频笔记**，图文笔记会返回明确提示。
-3. **x.com / YouTube 需要代理**。解析与封面 / 视频文件分别位于不同 CDN 域名，代理规则需同时覆盖 `*.twimg.com` 等资源域。
-4. **作者烧录水印无法去除**。平台水印（可剥离图层）可以去掉；若作者在投稿时勾选「添加水印」，昵称与 logo 已烧进像素，任何工具都无法无损还原。
-5. **`hidden` 类前端细节**：组件级 `display` 会覆盖 `[hidden]`，样式表已统一兜底。
+3. **x.com / YouTube 需要代理**。X 的解析接口与封面 / 视频分属 `cdn.syndication.twimg.com`、`pbs.twimg.com`、`video.twimg.com`，代理规则需覆盖 `*.twimg.com` 等资源域；`t.co → x.com` 跳转也需可达。
+4. **X（Twitter）仅取推文中的第一个视频**。多视频推文当前只返回首个 mp4；若推文只提供 HLS 流，会降级给 yt-dlp 处理。
+5. **作者烧录水印无法去除**。平台水印（可剥离图层）可以去掉；若作者在投稿时勾选「添加水印」，昵称与 logo 已烧进像素，任何工具都无法无损还原。
+6. **`hidden` 类前端细节**：组件级 `display` 会覆盖 `[hidden]`，样式表已统一兜底。
 
 ---
 

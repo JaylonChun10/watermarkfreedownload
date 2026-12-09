@@ -5,7 +5,7 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 
 from ..security import assert_safe_url
-from . import bilibili, douyin, kuaishou, xiaohongshu, ytdlp
+from . import bilibili, douyin, kuaishou, x, xiaohongshu, ytdlp
 from .base import MediaResult, ResolveError, extract_url, host_in
 
 # (域名后缀集合, 专用解析器链)
@@ -14,6 +14,7 @@ _ROUTES = (
     (("bilibili.com", "b23.tv"), (bilibili,)),
     (("xiaohongshu.com", "xhslink.com", "rednote.com"), (xiaohongshu,)),
     (("kuaishou.com", "chenzhongtech.com", "gifshow.com", "kwai.com"), (kuaishou,)),
+    (("x.com", "twitter.com", "t.co"), (x,)),
 )
 
 # 微信视频号：无公开解析接口，直接给出明确提示，避免无意义的重试
